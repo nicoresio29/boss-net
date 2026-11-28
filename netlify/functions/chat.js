@@ -2,7 +2,26 @@ const TZ = "America/Argentina/Buenos_Aires";
 const SUPABASE_URL = "https://wplaadbewlbyeafohfjm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_jGbMu5U9D00_Oe9ATrzvvQ_1a2kYNqj"; // publishable: segura en el servidor
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TIMEOUT_MS = 20000;
+// Netlify corta la función a los 60 s y ese límite no se puede subir.
+// Usamos hasta 55 s en total y dejamos margen para guardar la respuesta en Supabase.
+const LIMITE_TOTAL_MS = 55000;
+// Tiempo que se reserva para la llamada final que resume lo hecho sin herramientas
+const RESERVA_RESUMEN_MS = 12000;
+// Por debajo de esto no vale la pena empezar otra llamada al modelo
+const MINIMO_LLAMADA_MS = 3000;
+
+function restante(ctx) {
+  return ctx.deadline - Date.now();
+}
+
+// Señal de corte con el tiempo que queda hasta el límite total
+function senalTiempo(ctx) {
+  const ms = restante(ctx);
+  if (ms < MINIMO_LLAMADA_MS) {
+    throw Object.assign(new Error("Se acabó el tiempo disponible"), { name: "TimeoutError" });
+  }
+  return AbortSignal.timeout(ms);
+}
 
 // ---------- Proveedores ----------
 const PROVEEDORES = {
@@ -329,7 +348,7 @@ ${JSON.stringify(tareas)}`;
 }
 
 // ---------- Llamada a cada proveedor ----------
-async function llamarProveedor(prov, messages, { permitirHerramientas = true } = {}) {
+async function llamarProveedor(prov, messages, ctx, { permitirHerramientas = true } = {}) {
   if (prov.formato === "anthropic") {
     const system = messages.find((m) => m.role === "system")?.content || "";
     const resto = messages.filter((m) => m.role !== "system");
@@ -344,7 +363,7 @@ async function llamarProveedor(prov, messages, { permitirHerramientas = true } =
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: senalTiempo(ctx),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data.error?.message || "Error de Anthropic"), { status: res.status });
@@ -377,7 +396,7 @@ async function llamarProveedor(prov, messages, { permitirHerramientas = true } =
       Authorization: `Bearer ${prov.key}`,
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: senalTiempo(ctx),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error?.message || `Error de ${prov.nombre}`), { status: res.status });
@@ -406,7 +425,12 @@ async function correrConProveedor(messages, prov, ctx) {
   const MAX_PASOS = 8;
 
   for (let paso = 0; paso < MAX_PASOS; paso++) {
-    const { texto, herramientas } = await llamarProveedor(prov, messages);
+    // Si ya usó herramientas y queda poco tiempo, corta el bucle y pasa al resumen final
+    if (paso > 0 && restante(ctx) < RESERVA_RESUMEN_MS) {
+      console.log(`Queda poco tiempo (${restante(ctx)} ms), paso al resumen`);
+      break;
+    }
+    const { texto, herramientas } = await llamarProveedor(prov, messages, ctx);
     if (texto !== null) return texto;
 
     ctx.usoHerramientas = true;
@@ -428,15 +452,23 @@ async function correrConProveedor(messages, prov, ctx) {
     }
   }
 
-  const { texto } = await llamarProveedor(
-    prov,
-    [
-      ...messages,
-      { role: "system", content: "Ya no podés usar herramientas. Respondé al usuario en texto con lo que ya hiciste y lo que falta." },
-    ],
-    { permitirHerramientas: false }
-  );
-  return texto || "Guardé lo que pude, pero no llegué a resumirlo. Decime qué querés ver primero.";
+  const sinResumen = "Guardé lo que pude, pero no llegué a resumirlo. Decime qué querés ver primero.";
+  try {
+    const { texto } = await llamarProveedor(
+      prov,
+      [
+        ...messages,
+        { role: "system", content: "Ya no podés usar herramientas. Respondé al usuario en texto con lo que ya hiciste y lo que falta." },
+      ],
+      ctx,
+      { permitirHerramientas: false }
+    );
+    return texto || sinResumen;
+  } catch (err) {
+    // Las herramientas ya se ejecutaron: mejor avisar que perder todo con un error
+    if (err.name === "TimeoutError" || err.name === "AbortError") return sinResumen;
+    throw err;
+  }
 }
 
 // ---------- Respaldo entre proveedores ----------
@@ -490,6 +522,7 @@ function armarProveedores(usuario, body) {
 // ---------- Handler ----------
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return respond(405, { error: "Método no permitido" });
+  const deadline = Date.now() + LIMITE_TOTAL_MS;
 
   const token = (event.headers["authorization"] || "").replace(/^Bearer\s+/i, "");
   if (!token) return respond(403, { error: "Tenés que iniciar sesión" });
@@ -533,6 +566,7 @@ exports.handler = async (event) => {
       userId: usuario.id,
       memorias,
       usoHerramientas: false,
+      deadline,
     });
 
     await guardarMensaje(token, usuario.id, conversacionId, "assistant", reply);
