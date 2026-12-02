@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -154,11 +154,6 @@
         <button type="button" class="cerrar-panel" data-cerrar="sidebar" aria-label="Cerrar menú">✕</button>
       </div>
 
-      <div class="sb-brand">
-        <img src="/favicon.svg?v=2" alt="boss.net" class="logo-img">
-        <span>boss.net</span>
-      </div>
-
       <div class="sb-top">
         <button id="btnNuevo" type="button" class="sb-item primario">+ Nuevo chat</button>
         <button type="button" class="sb-item" title="Próximamente" disabled>Buscar</button>
@@ -175,22 +170,7 @@
         <ul id="listaChats" class="sb-lista"></ul>
       </div>
 
-      <div class="sb-section">
-        <p class="sb-title">Tareas</p>
-        <ul id="listaTareas" class="sb-lista"></ul>
-      </div>
-
       <div class="sb-bottom">
-        <div class="cuenta-wrap">
-          <button id="btnCuenta" type="button" class="sb-item cuenta-btn" title="Cambiar de cuenta">
-            <span class="cuenta-avatar" id="cuentaAvatar">?</span>
-            <span class="cuenta-mail" id="cuentaMail">Sin sesión</span>
-          </button>
-          <ul id="menuCuenta" class="menu-cuenta oculto"></ul>
-        </div>
-        <button id="cambiarClave" type="button" class="sb-item">API key / Proveedor</button>
-        <button id="btnCambiarPass" type="button" class="sb-item">Cambiar contraseña</button>
-        <button id="cerrarSesion" type="button" class="sb-item">Salir</button>
       </div>
     </aside>
 
@@ -200,8 +180,19 @@
     <main class="centro">
       <div class="topbar">
         <button id="menuBtn" type="button" class="icon-btn" aria-label="Abrir menú">☰</button>
-        <span class="topbar-titulo">boss.net</span>
-        <button id="panelBtn" type="button" class="icon-btn">Panel</button>
+        <a class="topbar-brand" href="#" aria-label="boss.net, inicio"><img src="/favicon.svg?v=2" alt=""><span>boss.net</span></a>
+        <div class="topbar-actions">
+          <div class="cuenta-wrap">
+            <button id="btnCuenta" type="button" class="topbar-account" title="Cambiar de cuenta">
+              <span class="cuenta-avatar" id="cuentaAvatar">?</span><span class="cuenta-mail" id="cuentaMail">Sin sesión</span><span aria-hidden="true">⌄</span>
+            </button>
+            <ul id="menuCuenta" class="menu-cuenta oculto"></ul>
+          </div>
+          <button id="cambiarClave" type="button" class="topbar-action">API key / Proveedor</button>
+          <button id="btnCambiarPass" type="button" class="topbar-action">Cambiar contraseña</button>
+          <button id="cerrarSesion" type="button" class="topbar-action topbar-exit">Salir</button>
+          <button id="panelBtn" type="button" class="icon-btn">Espacios</button>
+        </div>
       </div>
 
       <div id="avisos"></div>
@@ -223,29 +214,80 @@
 
     <div class="resize-handle" data-lado="derecha" role="separator" aria-orientation="vertical" aria-label="Redimensionar panel derecho"></div>
 
-    <!-- Panel derecho: Studio y Work -->
-    <aside class="panel" id="panel" aria-label="Herramientas">
+    <!-- Panel derecho: espacios de trabajo -->
+    <aside class="panel" id="panel" aria-label="Espacios de trabajo">
       <div class="panel-cabecera">
-        <span>Panel</span>
+        <span>Espacios</span>
         <button type="button" class="cerrar-panel" data-cerrar="panel" aria-label="Cerrar panel">✕</button>
       </div>
 
-      <div class="panel-tabs" role="tablist">
-        <button type="button" class="ptab activo" data-area="studio">Studio</button>
-        <button type="button" class="ptab" data-area="work">Work</button>
-      </div>
+      <nav class="panel-nav" aria-label="Áreas de Boss.net">
+        <p class="panel-nav-label">Workspace</p>
+        <button type="button" class="ptab activo" data-area="work" aria-current="page"><span class="nav-icon" aria-hidden="true">▦</span>Work</button>
+        <button type="button" class="ptab" data-area="studio"><span class="nav-icon" aria-hidden="true">◇</span>Studio</button>
+        <p class="panel-nav-label">Organización</p>
+        <button type="button" class="ptab" data-area="agents"><span class="nav-icon" aria-hidden="true">✦</span>Agents</button>
+        <button type="button" class="ptab" data-area="agenda"><span class="nav-icon" aria-hidden="true">□</span>Agenda</button>
+        <p class="panel-nav-label">Sistema</p>
+        <button type="button" class="ptab" data-area="automations"><span class="nav-icon" aria-hidden="true">↻</span>Automations</button>
+        <button type="button" class="ptab" data-area="connections"><span class="nav-icon" aria-hidden="true">⌁</span>Connections</button>
+        <button type="button" class="ptab" data-area="analytics"><span class="nav-icon" aria-hidden="true">▥</span>Analytics</button>
+        <button type="button" class="ptab" data-area="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Settings</button>
+      </nav>
 
       <div class="panel-body">
-        <div id="areaStudio" class="grid-mosaicos">
+        <section id="areaWork" class="panel-area">
+          <div class="area-heading"><p class="eyebrow">Workspace</p><h2>Work</h2><p>Seguimiento de tu trabajo activo.</p></div>
+          <section class="work-tasks" aria-labelledby="workTasksTitle">
+            <div class="work-tasks-head"><h3 id="workTasksTitle">Tareas pendientes</h3><span>Marcá una tarea para completarla</span></div>
+            <ul id="listaTareasWork" class="sb-lista"></ul>
+          </section>
+          <div class="grid-mosaicos">
+            <button type="button" class="mosaico" data-mosaico="tareas">Panel de tareas pendientes</button>
+            <button type="button" class="mosaico" data-mosaico="calendario">Calendario</button>
+            <button type="button" class="mosaico" data-mosaico="incidencias">Resumen de incidencias</button>
+          </div>
+        </section>
+
+        <section id="areaStudio" class="panel-area oculto">
+          <div class="area-heading"><p class="eyebrow">Workspace</p><h2>Studio</h2><p>Herramientas de proyecto y actividad.</p></div>
+          <div class="grid-mosaicos">
           <button type="button" class="mosaico" data-mosaico="vista">Vista previa del proyecto</button>
           <button type="button" class="mosaico" data-mosaico="terminal">Terminal</button>
-        </div>
+          </div>
+        </section>
 
-        <div id="areaWork" class="grid-mosaicos oculto">
-          <button type="button" class="mosaico" data-mosaico="tareas">Panel de tareas pendientes</button>
-          <button type="button" class="mosaico" data-mosaico="calendario">Calendario</button>
-          <button type="button" class="mosaico" data-mosaico="incidencias">Resumen de incidencias</button>
-        </div>
+        <section id="areaAgents" class="panel-area oculto" aria-labelledby="agentsTitle">
+          <div class="area-heading area-heading-action"><div><p class="eyebrow">Organización</p><h2 id="agentsTitle">Agents</h2><p>Configurá los asistentes que trabajan con vos.</p></div><button id="btnNuevoAgente" type="button" class="area-action">+ Agente</button></div>
+          <div id="agentForm" class="config-form oculto"></div>
+          <div id="listaAgentes" class="entity-list"></div>
+        </section>
+
+        <section id="areaAgenda" class="panel-area oculto" aria-labelledby="agendaTitle">
+          <div class="area-heading area-heading-action"><div><p class="eyebrow">Organización</p><h2 id="agendaTitle">Agenda</h2><p>Eventos, compromisos y recordatorios.</p></div><button id="btnNuevoEvento" type="button" class="area-action">+ Evento</button></div>
+          <div id="eventForm" class="config-form oculto"></div>
+          <div id="listaAgenda" class="entity-list"></div>
+        </section>
+
+        <section id="areaAutomations" class="panel-area oculto" aria-labelledby="automationsTitle">
+          <div class="area-heading"><p class="eyebrow">Sistema</p><h2 id="automationsTitle">Automations</h2><p>Accesos y ejecución de automatizaciones.</p></div>
+          <div class="section-status"><span class="entity-icon" aria-hidden="true">↻</span><h3>Automations</h3><p>La sección ya está disponible en la navegación. Sus automatizaciones se incorporarán cuando estén definidas.</p></div>
+        </section>
+
+        <section id="areaConnections" class="panel-area oculto" aria-labelledby="connectionsTitle">
+          <div class="area-heading"><p class="eyebrow">Sistema</p><h2 id="connectionsTitle">Connections</h2><p>Conexiones con servicios externos.</p></div>
+          <div class="section-status"><span class="entity-icon" aria-hidden="true">⌁</span><h3>Connections</h3><p>La sección ya está disponible en la navegación. No hay conexiones configurables todavía.</p></div>
+        </section>
+
+        <section id="areaAnalytics" class="panel-area oculto" aria-labelledby="analyticsTitle">
+          <div class="area-heading"><p class="eyebrow">Sistema</p><h2 id="analyticsTitle">Analytics</h2><p>Lectura de actividad y métricas.</p></div>
+          <div class="section-status"><span class="entity-icon" aria-hidden="true">▥</span><h3>Analytics</h3><p>La sección ya está disponible en la navegación. Las métricas se mostrarán cuando estén implementadas.</p></div>
+        </section>
+
+        <section id="areaSettings" class="panel-area oculto" aria-labelledby="settingsTitle">
+          <div class="area-heading"><p class="eyebrow">Sistema</p><h2 id="settingsTitle">Settings</h2><p>Preferencias generales de Boss.net.</p></div>
+          <div class="section-status"><span class="entity-icon" aria-hidden="true">⚙</span><h3>Settings</h3><p>La sección ya está disponible en la navegación. Las preferencias existentes se mantienen en sus accesos actuales.</p></div>
+        </section>
 
         <section id="detalle" class="pcard oculto">
           <div class="detalle-head">

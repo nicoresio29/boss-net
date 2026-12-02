@@ -32,7 +32,12 @@ const ADMIN_EMAILS_FRONT = ["nicolas.resio.95@gmail.com"];
 // ============================================================
 // ESTADO GLOBAL
 // ============================================================
-let estado = JSON.parse(localStorage.getItem("boss_estado") || '{"notas":[],"tareas":[],"proximoId":1}');
+let estado = JSON.parse(localStorage.getItem("boss_estado") || '{"notas":[],"tareas":[],"proximoId":1}') || {};
+estado.notas ||= [];
+estado.tareas ||= [];
+estado.agentes ||= [];
+estado.eventos ||= [];
+estado.proximoId ||= 1;
 let modo = "entrar";
 let sesionActual = null;
 let cuentaActual = "";
@@ -614,7 +619,7 @@ function renderAvisos() {
         .join("")}</ul></div>`
     : "";
 
-  $("listaTareas").innerHTML = pendientes.length
+  $("listaTareasWork").innerHTML = pendientes.length
     ? pendientes.map(itemTarea).join("")
     : `<li class="vacio">Sin tareas pendientes</li>`;
 
@@ -632,10 +637,10 @@ function marcarHecha(e) {
   }
 }
 
-$("listaTareas").addEventListener("click", marcarHecha);
+$("listaTareasWork").addEventListener("click", marcarHecha);
 
 // ============================================================
-// PANEL DERECHO: STUDIO Y WORK
+// PANEL DERECHO: ESPACIOS DE TRABAJO
 // ============================================================
 const mosaicos = {
   vista: {
@@ -723,13 +728,23 @@ function refrescarDetalle() {
   $("detalleBody").innerHTML = m.html();
 }
 
+function cambiarArea(area) {
+  document.querySelectorAll(".ptab[data-area]").forEach((btn) => {
+    const activa = btn.dataset.area === area;
+    btn.classList.toggle("activo", activa);
+    btn.setAttribute("aria-current", activa ? "page" : "false");
+  });
+  document.querySelectorAll(".panel-area").forEach((seccion) => {
+    seccion.classList.toggle("oculto", seccion.id !== `area${area[0].toUpperCase()}${area.slice(1)}`);
+  });
+  cerrarDetalle();
+  if (area === "agents") renderAgentes();
+  if (area === "agenda") renderAgenda();
+}
+
 document.querySelectorAll(".ptab").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".ptab").forEach((b) => b.classList.toggle("activo", b === btn));
-    const work = btn.dataset.area === "work";
-    $("areaStudio").classList.toggle("oculto", work);
-    $("areaWork").classList.toggle("oculto", !work);
-    cerrarDetalle();
+    if (btn.dataset.area) cambiarArea(btn.dataset.area);
   });
 });
 
@@ -746,6 +761,88 @@ $("detalleBody").addEventListener("click", (e) => {
     return;
   }
   marcarHecha(e);
+});
+
+// Agents y Agenda usan el mismo estado local ya empleado por Work. No se
+// conectan servicios inexistentes: solo guardan los datos que el usuario crea.
+function formAgente(agente = {}) {
+  return `<form id="formAgente" class="entity-form">
+    <input type="hidden" name="id" value="${escapeHtml(agente.id || "")}">
+    <label>Nombre<input name="nombre" maxlength="50" required value="${escapeHtml(agente.nombre || "")}" placeholder="Ej. Asistente comercial"></label>
+    <label>Rol<input name="rol" maxlength="70" required value="${escapeHtml(agente.rol || "")}" placeholder="Ej. Investigación y seguimiento"></label>
+    <label>Instrucciones<textarea name="instrucciones" rows="3" maxlength="500" placeholder="Qué debe hacer y cómo debe responder">${escapeHtml(agente.instrucciones || "")}</textarea></label>
+    <div class="form-actions"><button type="submit">Guardar agente</button><button type="button" class="form-cancel" data-cancelar="agentForm">Cancelar</button></div>
+  </form>`;
+}
+
+function renderAgentes() {
+  const contenedor = $("listaAgentes");
+  contenedor.innerHTML = estado.agentes.length ? estado.agentes.map((a) => `<article class="entity-card">
+    <div class="entity-card-head"><span class="entity-icon">✦</span><div><h3>${escapeHtml(a.nombre)}</h3><p>${escapeHtml(a.rol)}</p></div></div>
+    ${a.instrucciones ? `<p class="entity-description">${escapeHtml(a.instrucciones)}</p>` : ""}
+    <div class="entity-card-actions"><button type="button" class="text-action" data-editar-agente="${escapeHtml(a.id)}">Configurar</button><button type="button" class="text-action danger-action" data-borrar-agente="${escapeHtml(a.id)}">Eliminar</button></div>
+  </article>`).join("") : `<div class="empty-state"><span>✦</span><h3>Sin agentes todavía</h3><p>Creá el primer agente para definir su rol e instrucciones.</p></div>`;
+}
+
+function formEvento(evento = {}) {
+  return `<form id="formEvento" class="entity-form">
+    <input type="hidden" name="id" value="${escapeHtml(evento.id || "")}">
+    <label>Título<input name="titulo" maxlength="80" required value="${escapeHtml(evento.titulo || "")}" placeholder="Ej. Reunión de proyecto"></label>
+    <div class="form-row"><label>Fecha<input name="fecha" type="date" required value="${escapeHtml(evento.fecha || hoyISO())}"></label><label>Hora<input name="hora" type="time" value="${escapeHtml(evento.hora || "")}"></label></div>
+    <label>Tipo<select name="tipo"><option value="evento" ${evento.tipo === "evento" ? "selected" : ""}>Evento</option><option value="compromiso" ${evento.tipo === "compromiso" ? "selected" : ""}>Compromiso</option><option value="recordatorio" ${evento.tipo === "recordatorio" ? "selected" : ""}>Recordatorio</option></select></label>
+    <label>Notas<textarea name="notas" rows="2" maxlength="300" placeholder="Detalles opcionales">${escapeHtml(evento.notas || "")}</textarea></label>
+    <div class="form-actions"><button type="submit">Guardar evento</button><button type="button" class="form-cancel" data-cancelar="eventForm">Cancelar</button></div>
+  </form>`;
+}
+
+function renderAgenda() {
+  const contenedor = $("listaAgenda");
+  const eventos = [...estado.eventos].sort((a, b) => `${a.fecha}${a.hora || ""}`.localeCompare(`${b.fecha}${b.hora || ""}`));
+  contenedor.innerHTML = eventos.length ? eventos.map((e) => `<article class="entity-card agenda-card">
+    <div class="date-chip"><strong>${escapeHtml(e.fecha.slice(8, 10))}</strong><span>${new Date(`${e.fecha}T12:00:00`).toLocaleDateString("es-AR", { month: "short" }).replace(".", "")}</span></div>
+    <div class="agenda-info"><span class="entity-meta">${escapeHtml(e.tipo)}${e.hora ? ` · ${escapeHtml(e.hora)}` : ""}</span><h3>${escapeHtml(e.titulo)}</h3>${e.notas ? `<p>${escapeHtml(e.notas)}</p>` : ""}<div class="entity-card-actions"><button type="button" class="text-action" data-editar-evento="${escapeHtml(e.id)}">Editar</button><button type="button" class="text-action danger-action" data-borrar-evento="${escapeHtml(e.id)}">Eliminar</button></div></div>
+  </article>`).join("") : `<div class="empty-state"><span>□</span><h3>Agenda despejada</h3><p>Agregá eventos, compromisos o recordatorios para organizarlos acá.</p></div>`;
+}
+
+function mostrarFormulario(id, html) {
+  const destino = $(id);
+  destino.innerHTML = html;
+  destino.classList.remove("oculto");
+  destino.querySelector("input:not([type=hidden])")?.focus();
+}
+
+$("btnNuevoAgente").addEventListener("click", () => mostrarFormulario("agentForm", formAgente()));
+$("btnNuevoEvento").addEventListener("click", () => mostrarFormulario("eventForm", formEvento()));
+
+$("agentForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const datos = Object.fromEntries(new FormData(e.currentTarget));
+  const agente = { id: datos.id || String(Date.now()), nombre: datos.nombre.trim(), rol: datos.rol.trim(), instrucciones: datos.instrucciones.trim() };
+  const indice = estado.agentes.findIndex((a) => a.id === agente.id);
+  if (indice >= 0) estado.agentes[indice] = agente; else estado.agentes.push(agente);
+  guardarEstado(); e.currentTarget.parentElement.classList.add("oculto"); renderAgentes();
+});
+
+$("eventForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const datos = Object.fromEntries(new FormData(e.currentTarget));
+  const evento = { id: datos.id || String(Date.now()), titulo: datos.titulo.trim(), fecha: datos.fecha, hora: datos.hora, tipo: datos.tipo, notas: datos.notas.trim() };
+  const indice = estado.eventos.findIndex((item) => item.id === evento.id);
+  if (indice >= 0) estado.eventos[indice] = evento; else estado.eventos.push(evento);
+  guardarEstado(); e.currentTarget.parentElement.classList.add("oculto"); renderAgenda();
+});
+
+$("panel").addEventListener("click", (e) => {
+  const cancelar = e.target.closest("[data-cancelar]");
+  if (cancelar) $(cancelar.dataset.cancelar).classList.add("oculto");
+  const editarAgente = e.target.closest("[data-editar-agente]");
+  if (editarAgente) mostrarFormulario("agentForm", formAgente(estado.agentes.find((a) => a.id === editarAgente.dataset.editarAgente)));
+  const borrarAgente = e.target.closest("[data-borrar-agente]");
+  if (borrarAgente) { estado.agentes = estado.agentes.filter((a) => a.id !== borrarAgente.dataset.borrarAgente); guardarEstado(); renderAgentes(); }
+  const editarEvento = e.target.closest("[data-editar-evento]");
+  if (editarEvento) mostrarFormulario("eventForm", formEvento(estado.eventos.find((item) => item.id === editarEvento.dataset.editarEvento)));
+  const borrarEvento = e.target.closest("[data-borrar-evento]");
+  if (borrarEvento) { estado.eventos = estado.eventos.filter((item) => item.id !== borrarEvento.dataset.borrarEvento); guardarEstado(); renderAgenda(); }
 });
 
 // ============================================================
@@ -954,7 +1051,13 @@ async function sendMessage(texto) {
     historial.push({ role: "model", text: json.reply });
 
     if (json.estado) {
+      // El servicio de chat solo administra notas y tareas. Conservamos las
+      // configuraciones locales de Agents y Agenda al sincronizar esa respuesta.
+      const agentes = estado.agentes || [];
+      const eventos = estado.eventos || [];
       estado = json.estado;
+      estado.agentes = agentes;
+      estado.eventos = eventos;
       guardarEstado();
       renderAvisos();
     }
