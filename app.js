@@ -559,6 +559,38 @@ $("btnPersonalizar").addEventListener("click", async () => {
   abrirFormPerfil(existente);
 });
 
+// ============================================================
+// ORDEN DE PANTALLAS: login → claves → perfil
+// ============================================================
+async function revisarPantallas(session) {
+  sesionActual = session;
+
+  if (!session) {
+    loginScreen.classList.remove("oculto");
+    keyScreen.classList.add("oculto");
+    perfilScreen.classList.add("oculto");
+    return;
+  }
+
+  loginScreen.classList.add("oculto");
+  setMsg("");
+
+  if (!esMaestra(session) && proveedoresConClave().length === 0) {
+    mostrarClave(false);
+    perfilScreen.classList.add("oculto");
+    return;
+  }
+  ocultarClave();
+
+  const existente = await cargarPerfil();
+  if (existente) {
+    pintarPerfil(existente);
+    perfilScreen.classList.add("oculto");
+  } else {
+    abrirFormPerfil(null);
+  }
+}
+
 // Persistencia del estado que el chat actualiza con tareas y notas.
 function guardarEstado() {
   localStorage.setItem("boss_estado", JSON.stringify(estado));
