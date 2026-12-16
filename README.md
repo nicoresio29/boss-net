@@ -17,8 +17,7 @@ Agente personal con chat, memoria a largo plazo, tareas, proyectos y perfil prop
 - **Agenda conversacional:** consulta eventos por día, semana, rango o proyecto; crea, reprograma y archiva eventos desde el chat. Usa la zona `America/Argentina/Buenos_Aires` por defecto y permite asociarlos a proyectos activos.
 - **Chats guardados:** cada conversación queda en la barra lateral y se puede retomar o borrar.
 - **Tareas:** lista de pendientes con avisos para las vencidas o de hoy. Se marcan tocándolas.
-- **Proyectos:** los proyectos que creás con el agente aparecen en la barra lateral, con detalle y opciones para cerrarlos o borrarlos.
-- **Panel Studio y Work:** vista previa del estado, registro de actividad, calendario de tareas, resumen de incidencias y accesos rápidos.
+- **Proyectos enfocados:** definís el objetivo y las instrucciones de cada proyecto; al iniciarlo se abre un chat dedicado que mantiene ese contexto. Los proyectos también aparecen en la barra lateral para retomarlos.
 - **Perfil:** nombre de usuario, avatar, nombre del agente y tono de voz, editables desde Personalización.
 - **Varias cuentas:** cambiás de cuenta desde el menú inferior de la barra lateral.
 
@@ -87,7 +86,7 @@ netlify/functions/chat.js     Agente: memoria, herramientas y llamadas a Groq
 
 - Las tareas y los eventos del panel todavía se guardan en el navegador, no en la base de datos; la agenda conversacional del agente sí persiste en Supabase.
 - El calendario y el resumen de incidencias leen solo las tareas/eventos locales, no los eventos del agente.
-- Las pestañas Studio y Work son de lectura: no ejecutan comandos.
+- El vínculo entre una conversación y su proyecto se conserva en el navegador donde se inició.
 - La generación de imágenes y de código ejecutable no está incluida.
 
 ## Licencia

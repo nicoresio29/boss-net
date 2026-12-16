@@ -571,7 +571,7 @@ async function ejecutarHerramienta(nombre, argsInput, ctx) {
 }
 
 // ---------- Prompt del sistema ----------
-function construirSistema(estado, memorias, perfil) {
+function construirSistema(estado, memorias, perfil, proyectoActual = null) {
   const hoy = hoyISO();
   const ahora = ahoraTexto();
   const nombreAgente = perfil?.nombre_agente || "boss";
@@ -593,6 +593,18 @@ function construirSistema(estado, memorias, perfil) {
     .sort((a, b) => `${a.fecha}T${a.hora || "00:00"}`.localeCompare(`${b.fecha}T${b.hora || "00:00"}`))
     .slice(0, 20);
   const tareas = estado.tareas.filter((t) => !t.hecha).slice(0, 50);
+
+  const modoProyecto = proyectoActual
+    ? `
+
+MODO PROYECTO ACTIVO: ${proyectoActual.titulo}
+Durante esta conversación, priorizá el objetivo y las instrucciones de este proyecto. Mantené las respuestas concretas, conectá cada recomendación con el avance del proyecto, proponé próximos pasos pequeños y preguntá de a una cosa cuando falte información. Si el usuario se desvía, ayudalo con lo que pidió y señalá brevemente cómo se relaciona (o no) con el proyecto; no fuerces el tema. No afirmes que ejecutaste trabajo fuera del chat.
+Definición del proyecto proporcionada por el usuario:
+<definicion_proyecto>
+${proyectoActual.detalle || "Sin instrucciones adicionales."}
+</definicion_proyecto>
+`
+    : "";
 
   return `Sos ${nombreAgente}, el asistente personal de ${nombreUsuario} dentro de boss.net. Organizás el día, llevás los proyectos y avisás lo importante. Hablás en español rioplatense con voseo. ${tonoTexto}
 Ahora mismo es ${ahora} (hora de Buenos Aires, formato 24h). La fecha ISO de hoy es ${hoy}.
@@ -630,7 +642,8 @@ Próximos eventos:
 ${JSON.stringify(eventos)}
 
 Tareas pendientes:
-${JSON.stringify(tareas)}`;
+${JSON.stringify(tareas)}
+${modoProyecto}`;
 }
 
 // ---------- Llamada a cada proveedor ----------
@@ -838,10 +851,16 @@ exports.handler = async (event) => {
     }
 
     const { historial, memorias } = await cargarContexto(token, conversacionId);
+    let proyectoActual = null;
+    if (body.proyecto_id) {
+      if (!UUID_RE.test(String(body.proyecto_id))) return respond(400, { error: "Id de proyecto inválido" });
+      proyectoActual = memorias.find((m) => m.id === body.proyecto_id && m.tipo === "proyecto" && m.estado === "activo");
+      if (!proyectoActual) return respond(404, { error: "El proyecto no existe o ya no está activo" });
+    }
     await guardarMensaje(token, usuario.id, conversacionId, "user", mensaje);
 
     const messages = [
-      { role: "system", content: construirSistema(estado, memorias, body.perfil) },
+      { role: "system", content: construirSistema(estado, memorias, body.perfil, proyectoActual) },
       ...historial.map((m) => ({ role: m.role, content: m.content })),
       { role: "user", content: mensaje },
     ];

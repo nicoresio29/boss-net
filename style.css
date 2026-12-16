@@ -1619,6 +1619,27 @@ textarea:focus-visible { outline-color: #5df08a; }
 .entity-meta, .panel .nota { color: #8cb596; }
 .text-action { color: #73ef98; }.text-action:hover:not(:disabled) { color: #c7ffd4; }.danger-action { color: #f28a8a; }
 
+.project-module { gap: 1rem; }
+.project-module .area-heading h2 { font-size: 1.18rem; }
+.project-form { gap: 0.8rem; }
+.project-form label { font-size: 0.72rem; }
+.project-form input, .project-form textarea { padding: 0.68rem 0.72rem; line-height: 1.45; }
+.project-form textarea { min-height: 76px; }
+.project-form label:nth-of-type(3) textarea { min-height: 112px; }
+.project-form input::placeholder, .project-form textarea::placeholder { color: #5f896b; }
+.project-start { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.72rem 0.8rem; border: 1px solid rgba(91, 225, 130, 0.32); border-radius: 10px; background: linear-gradient(135deg, #16843b, #22a94e); color: #f0fff3; font-size: 0.75rem; font-weight: 700; text-align: left; box-shadow: 0 8px 18px rgba(13, 112, 43, 0.2); }
+.project-start:hover:not(:disabled) { background: linear-gradient(135deg, #1d9946, #2bc45d); }
+.project-start:disabled { opacity: 0.65; cursor: wait; }
+.project-resume { margin: 0.5rem 0; }
+.project-form-msg { min-height: 1em; color: #8cb596; font-size: 0.68rem; }
+.project-mode-card { display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.75rem; border: 1px solid rgba(91, 225, 130, 0.24); border-radius: 12px; background: rgba(37, 159, 70, 0.08); }
+.project-mode-card strong { display: block; color: #dcffe4; font-size: 0.75rem; }
+.project-mode-card p { margin-top: 0.2rem; color: #87ad91; font-size: 0.66rem; line-height: 1.4; }
+.project-mode-dot { flex: 0 0 8px; width: 8px; height: 8px; margin-top: 0.25rem; border-radius: 50%; background: #54e77e; box-shadow: 0 0 10px rgba(84, 231, 126, 0.55); }
+.project-form-msg:empty { display: none; }
+#composerHint { line-height: 1.4; }
+#cerrarProyecto { width: 100%; padding: 0.55rem 0.65rem; border: 1px solid rgba(91, 225, 130, 0.2); border-radius: 9px; background: rgba(37, 159, 70, 0.08); color: #a9cfb2; font-size: 0.72rem; box-shadow: none; }
+
 .lg-screen { background: radial-gradient(ellipse at 20% 15%, rgba(27, 131, 59, 0.16), transparent 38%), #020604; }
 .lg-brand, .lg-card h2 { color: #e3ffe9; }
 .lg-card { background: rgba(5, 17, 10, 0.96); border-color: rgba(91, 225, 130, 0.2); box-shadow: 0 22px 55px rgba(0,0,0,.48); }

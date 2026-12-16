@@ -44,8 +44,8 @@ let cuentaActual = "";
 let perfil = null;
 let avatarElegido = AVATARES[0];
 let tonoElegido = "cercano";
-let mosaicoActivo = null;
 let conversacionActual = null;
+let proyectoActivo = null;
 let ultimoMensajeFueVoz = false;
 let reconocimiento = null;
 const historial = [];
@@ -559,198 +559,110 @@ $("btnPersonalizar").addEventListener("click", async () => {
   abrirFormPerfil(existente);
 });
 
-// ============================================================
-// ORDEN DE PANTALLAS: login → claves → perfil
-// ============================================================
-async function revisarPantallas(session) {
-  sesionActual = session;
-
-  if (!session) {
-    loginScreen.classList.remove("oculto");
-    keyScreen.classList.add("oculto");
-    perfilScreen.classList.add("oculto");
-    return;
-  }
-
-  loginScreen.classList.add("oculto");
-  setMsg("");
-
-  // El admin no necesita claves: usa FreeLLMAPI desde el servidor
-  if (!esMaestra(session) && proveedoresConClave().length === 0) {
-    mostrarClave(false);
-    perfilScreen.classList.add("oculto");
-    return;
-  }
-  ocultarClave();
-
-  const existente = await cargarPerfil();
-  if (existente) {
-    pintarPerfil(existente);
-    perfilScreen.classList.add("oculto");
-  } else {
-    abrirFormPerfil(null);
-  }
-}
-
-// ============================================================
-// TAREAS Y AVISOS
-// ============================================================
+// Persistencia del estado que el chat actualiza con tareas y notas.
 function guardarEstado() {
   localStorage.setItem("boss_estado", JSON.stringify(estado));
 }
 
-function itemTarea(t) {
-  const hoy = hoyISO();
-  const clase = t.fecha && t.fecha < hoy ? "tarea vencida" : "tarea";
-  const fecha = t.fecha ? `<small>${t.fecha}</small>` : "";
-  return `<li class="${clase}" data-id="${t.id}"><span class="tchk"></span><span class="ttxt">${escapeHtml(t.titulo)}</span>${fecha}</li>`;
-}
-
 function renderAvisos() {
   const hoy = hoyISO();
-  const pendientes = estado.tareas
-    .filter((t) => !t.hecha)
-    .sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999"));
-
-  const urgentes = pendientes.filter((t) => t.fecha && t.fecha <= hoy);
+  const urgentes = estado.tareas.filter((t) => !t.hecha && t.fecha && t.fecha <= hoy);
   $("avisos").innerHTML = urgentes.length
     ? `<div class="box"><strong>Avisos:</strong><ul>${urgentes
-        .map((t) => `<li>${escapeHtml(t.titulo)} · ${t.fecha} ${t.fecha < hoy ? "(vencida)" : "(hoy)"}</li>`)
+        .map((t) => `<li>${escapeHtml(t.titulo)} · ${escapeHtml(t.fecha)} ${t.fecha < hoy ? "(vencida)" : "(hoy)"}</li>`)
         .join("")}</ul></div>`
     : "";
-
-  $("listaTareasWork").innerHTML = pendientes.length
-    ? pendientes.map(itemTarea).join("")
-    : `<li class="vacio">Sin tareas pendientes</li>`;
-
-  refrescarDetalle();
 }
 
-function marcarHecha(e) {
-  const li = e.target.closest("li[data-id]");
-  if (!li) return;
-  const tarea = estado.tareas.find((t) => t.id === Number(li.dataset.id));
-  if (tarea) {
-    tarea.hecha = true;
-    guardarEstado();
-    renderAvisos();
+// ============================================================
+// MÓDULO DE PROYECTOS: definición + conversación enfocada
+// ============================================================
+function claveChatsProyecto() {
+  return `boss_proyecto_chats_${sesionActual?.user?.id || "anon"}`;
+}
+
+function mapaChatsProyecto() {
+  try { return JSON.parse(localStorage.getItem(claveChatsProyecto()) || "{}"); }
+  catch { return {}; }
+}
+
+function vincularChatProyecto(chatId, proyectoId) {
+  if (!chatId || !proyectoId) return;
+  const mapa = mapaChatsProyecto();
+  mapa[chatId] = proyectoId;
+  localStorage.setItem(claveChatsProyecto(), JSON.stringify(mapa));
+}
+
+function setProyectoActivo(proyecto) {
+  proyectoActivo = proyecto || null;
+  const tarjeta = $("projectModeCard");
+  const pista = $("composerHint");
+  if (!tarjeta) return;
+  tarjeta.classList.toggle("oculto", !proyectoActivo);
+  tarjeta.innerHTML = proyectoActivo
+    ? `<span class="project-mode-dot" aria-hidden="true"></span><div><strong>Enfocado en ${escapeHtml(proyectoActivo.titulo)}</strong><p>El chat va a mantener el objetivo y las instrucciones de este proyecto.</p></div>`
+    : "";
+  if (pista) pista.textContent = proyectoActivo
+    ? `Conversación enfocada en ${proyectoActivo.titulo} · Enter para enviar · Shift + Enter para un salto de línea`
+    : "Enter para enviar · Shift + Enter para un salto de línea";
+  input.placeholder = proyectoActivo ? `Seguí trabajando en ${proyectoActivo.titulo}...` : "Escribí tu mensaje...";
+}
+
+function mensajeInicioProyecto(proyecto) {
+  return `Quiero trabajar en el proyecto «${proyecto.titulo}». Tomá esta definición como contexto principal y mantené el foco durante esta conversación.\n\n${proyecto.detalle || "Todavía no hay más detalles definidos."}\n\nEmpezá resumiendo el objetivo y proponiendo un plan inicial breve. Si necesitás una aclaración imprescindible, haceme una sola pregunta. No inventes decisiones y avisame si una idea se sale del alcance.`;
+}
+
+function iniciarConversacionProyecto(proyecto) {
+  if (!esMaestra(sesionActual) && proveedoresConClave().length === 0) {
+    mostrarClave(false);
+    return;
   }
+  nuevoChat();
+  setProyectoActivo(proyecto);
+  sendMessage(mensajeInicioProyecto(proyecto));
 }
 
-$("listaTareasWork").addEventListener("click", marcarHecha);
+$("formProyecto").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const formEl = e.currentTarget;
+  const datos = Object.fromEntries(new FormData(formEl));
+  const titulo = String(datos.titulo || "").trim();
+  const objetivo = String(datos.objetivo || "").trim();
+  const instrucciones = String(datos.instrucciones || "").trim();
+  if (!titulo || !objetivo) return;
 
-// ============================================================
-// PANEL DERECHO: ESPACIOS DE TRABAJO
-// ============================================================
-const mosaicos = {
-  vista: {
-    titulo: "Vista previa del proyecto",
-    html: () => {
-      const pend = estado.tareas.filter((t) => !t.hecha).length;
-      const hechas = estado.tareas.filter((t) => t.hecha).length;
-      const proveedores = esMaestra(sesionActual)
-        ? "FreeLLMAPI (maestro)"
-        : proveedoresConClave().join(", ") || "ninguno";
-      return `<ul class="sb-lista">
-        <li>Tareas pendientes: <strong>${pend}</strong></li>
-        <li>Tareas hechas: <strong>${hechas}</strong></li>
-        <li>Notas guardadas: <strong>${estado.notas.length}</strong></li>
-        <li>Proveedores activos: <strong>${escapeHtml(proveedores)}</strong></li>
-      </ul>`;
-    },
-  },
-  terminal: {
-    titulo: "Terminal",
-    html: () => {
-      const log = JSON.parse(localStorage.getItem("boss_log") || "[]");
-      return `<p class="nota">Registro de actividad. Acá no se ejecutan comandos.</p>
-        <pre class="log">${log.length ? escapeHtml(log.slice(-20).join("\n")) : "Sin actividad todavía."}</pre>`;
-    },
-  },
-  tareas: {
-    titulo: "Panel de tareas pendientes",
-    html: () => {
-      const pend = estado.tareas
-        .filter((t) => !t.hecha)
-        .sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999"));
-      return pend.length
-        ? `<ul class="sb-lista">${pend.map(itemTarea).join("")}</ul>`
-        : `<p class="vacio">Sin tareas pendientes</p>`;
-    },
-  },
-  calendario: {
-    titulo: "Calendario",
-    html: () => {
-      const pend = estado.tareas.filter((t) => !t.hecha);
-      if (!pend.length) return `<p class="vacio">No hay tareas agendadas.</p>`;
-      const grupos = {};
-      pend.forEach((t) => {
-        const k = t.fecha || "Sin fecha";
-        if (!grupos[k]) grupos[k] = [];
-        grupos[k].push(t);
-      });
-      return Object.keys(grupos)
-        .sort((a, b) => (a === "Sin fecha" ? 1 : b === "Sin fecha" ? -1 : a.localeCompare(b)))
-        .map((k) => `<h4 class="dia">${k}</h4><ul class="sb-lista">${grupos[k].map(itemTarea).join("")}</ul>`)
-        .join("");
-    },
-  },
-  incidencias: {
-    titulo: "Resumen de incidencias",
-    html: () => {
-      const hoy = hoyISO();
-      const pend = estado.tareas.filter((t) => !t.hecha);
-      return `<ul class="sb-lista">
-        <li>Vencidas: <strong class="rojo">${pend.filter((t) => t.fecha && t.fecha < hoy).length}</strong></li>
-        <li>Para hoy: <strong>${pend.filter((t) => t.fecha === hoy).length}</strong></li>
-        <li>Prioridad alta: <strong>${pend.filter((t) => t.prioridad === "alta").length}</strong></li>
-        <li>Sin fecha: <strong>${pend.filter((t) => !t.fecha).length}</strong></li>
-      </ul>`;
-    },
-  },
-};
+  const boton = formEl.querySelector("button[type=submit]");
+  const mensaje = $("projectFormMsg");
+  boton.disabled = true;
+  mensaje.textContent = "Guardando el proyecto...";
+  try {
+    const { data: usuarioData } = await sb.auth.getUser();
+    const { data, error } = await sb.from("memorias").insert({
+      user_id: usuarioData.user?.id,
+      tipo: "proyecto",
+      titulo,
+      detalle: `Objetivo: ${objetivo}${instrucciones ? `\n\nAlcance e instrucciones: ${instrucciones}` : ""}`,
+      estado: "activo",
+    }).select("id,titulo,detalle").single();
 
-function abrirMosaico(id) {
-  mosaicoActivo = id;
-  refrescarDetalle();
-  $("detalle").classList.remove("oculto");
-}
+    if (error || !data) throw error || new Error("No se recibió el proyecto guardado");
+
+    formEl.reset();
+    mensaje.textContent = "Proyecto creado. Preparando el chat...";
+    await refrescarProyectos();
+    iniciarConversacionProyecto(data);
+    mensaje.textContent = "";
+  } catch (error) {
+    console.error("No se pudo crear el proyecto:", error);
+    mensaje.textContent = "No pude guardar el proyecto. Revisá tu sesión e intentá de nuevo.";
+  } finally {
+    boton.disabled = false;
+  }
+});
 
 function cerrarDetalle() {
-  mosaicoActivo = null;
   $("detalle").classList.add("oculto");
 }
-
-function refrescarDetalle() {
-  if (!mosaicoActivo) return;
-  const m = mosaicos[mosaicoActivo];
-  $("detalleTitulo").textContent = m.titulo;
-  $("detalleBody").innerHTML = m.html();
-}
-
-function cambiarArea(area) {
-  document.querySelectorAll(".ptab[data-area]").forEach((btn) => {
-    const activa = btn.dataset.area === area;
-    btn.classList.toggle("activo", activa);
-    btn.setAttribute("aria-current", activa ? "page" : "false");
-  });
-  document.querySelectorAll(".panel-area").forEach((seccion) => {
-    seccion.classList.toggle("oculto", seccion.id !== `area${area[0].toUpperCase()}${area.slice(1)}`);
-  });
-  cerrarDetalle();
-  if (area === "agents") renderAgentes();
-  if (area === "agenda") renderAgenda();
-}
-
-document.querySelectorAll(".ptab").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    if (btn.dataset.area) cambiarArea(btn.dataset.area);
-  });
-});
-
-document.querySelectorAll(".mosaico").forEach((btn) => {
-  btn.addEventListener("click", () => abrirMosaico(btn.dataset.mosaico));
-});
 
 $("detalleCerrar").addEventListener("click", cerrarDetalle);
 
@@ -760,89 +672,14 @@ $("detalleBody").addEventListener("click", (e) => {
     cerrarProyecto(btnCerrar.dataset.id);
     return;
   }
-  marcarHecha(e);
-});
-
-// Agents y Agenda usan el mismo estado local ya empleado por Work. No se
-// conectan servicios inexistentes: solo guardan los datos que el usuario crea.
-function formAgente(agente = {}) {
-  return `<form id="formAgente" class="entity-form">
-    <input type="hidden" name="id" value="${escapeHtml(agente.id || "")}">
-    <label>Nombre<input name="nombre" maxlength="50" required value="${escapeHtml(agente.nombre || "")}" placeholder="Ej. Asistente comercial"></label>
-    <label>Rol<input name="rol" maxlength="70" required value="${escapeHtml(agente.rol || "")}" placeholder="Ej. Investigación y seguimiento"></label>
-    <label>Instrucciones<textarea name="instrucciones" rows="3" maxlength="500" placeholder="Qué debe hacer y cómo debe responder">${escapeHtml(agente.instrucciones || "")}</textarea></label>
-    <div class="form-actions"><button type="submit">Guardar agente</button><button type="button" class="form-cancel" data-cancelar="agentForm">Cancelar</button></div>
-  </form>`;
-}
-
-function renderAgentes() {
-  const contenedor = $("listaAgentes");
-  contenedor.innerHTML = estado.agentes.length ? estado.agentes.map((a) => `<article class="entity-card">
-    <div class="entity-card-head"><span class="entity-icon">✦</span><div><h3>${escapeHtml(a.nombre)}</h3><p>${escapeHtml(a.rol)}</p></div></div>
-    ${a.instrucciones ? `<p class="entity-description">${escapeHtml(a.instrucciones)}</p>` : ""}
-    <div class="entity-card-actions"><button type="button" class="text-action" data-editar-agente="${escapeHtml(a.id)}">Configurar</button><button type="button" class="text-action danger-action" data-borrar-agente="${escapeHtml(a.id)}">Eliminar</button></div>
-  </article>`).join("") : `<div class="empty-state"><span>✦</span><h3>Sin agentes todavía</h3><p>Creá el primer agente para definir su rol e instrucciones.</p></div>`;
-}
-
-function formEvento(evento = {}) {
-  return `<form id="formEvento" class="entity-form">
-    <input type="hidden" name="id" value="${escapeHtml(evento.id || "")}">
-    <label>Título<input name="titulo" maxlength="80" required value="${escapeHtml(evento.titulo || "")}" placeholder="Ej. Reunión de proyecto"></label>
-    <div class="form-row"><label>Fecha<input name="fecha" type="date" required value="${escapeHtml(evento.fecha || hoyISO())}"></label><label>Hora<input name="hora" type="time" value="${escapeHtml(evento.hora || "")}"></label></div>
-    <label>Tipo<select name="tipo"><option value="evento" ${evento.tipo === "evento" ? "selected" : ""}>Evento</option><option value="compromiso" ${evento.tipo === "compromiso" ? "selected" : ""}>Compromiso</option><option value="recordatorio" ${evento.tipo === "recordatorio" ? "selected" : ""}>Recordatorio</option></select></label>
-    <label>Notas<textarea name="notas" rows="2" maxlength="300" placeholder="Detalles opcionales">${escapeHtml(evento.notas || "")}</textarea></label>
-    <div class="form-actions"><button type="submit">Guardar evento</button><button type="button" class="form-cancel" data-cancelar="eventForm">Cancelar</button></div>
-  </form>`;
-}
-
-function renderAgenda() {
-  const contenedor = $("listaAgenda");
-  const eventos = [...estado.eventos].sort((a, b) => `${a.fecha}${a.hora || ""}`.localeCompare(`${b.fecha}${b.hora || ""}`));
-  contenedor.innerHTML = eventos.length ? eventos.map((e) => `<article class="entity-card agenda-card">
-    <div class="date-chip"><strong>${escapeHtml(e.fecha.slice(8, 10))}</strong><span>${new Date(`${e.fecha}T12:00:00`).toLocaleDateString("es-AR", { month: "short" }).replace(".", "")}</span></div>
-    <div class="agenda-info"><span class="entity-meta">${escapeHtml(e.tipo)}${e.hora ? ` · ${escapeHtml(e.hora)}` : ""}</span><h3>${escapeHtml(e.titulo)}</h3>${e.notas ? `<p>${escapeHtml(e.notas)}</p>` : ""}<div class="entity-card-actions"><button type="button" class="text-action" data-editar-evento="${escapeHtml(e.id)}">Editar</button><button type="button" class="text-action danger-action" data-borrar-evento="${escapeHtml(e.id)}">Eliminar</button></div></div>
-  </article>`).join("") : `<div class="empty-state"><span>□</span><h3>Agenda despejada</h3><p>Agregá eventos, compromisos o recordatorios para organizarlos acá.</p></div>`;
-}
-
-function mostrarFormulario(id, html) {
-  const destino = $(id);
-  destino.innerHTML = html;
-  destino.classList.remove("oculto");
-  destino.querySelector("input:not([type=hidden])")?.focus();
-}
-
-$("btnNuevoAgente").addEventListener("click", () => mostrarFormulario("agentForm", formAgente()));
-$("btnNuevoEvento").addEventListener("click", () => mostrarFormulario("eventForm", formEvento()));
-
-$("agentForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const datos = Object.fromEntries(new FormData(e.currentTarget));
-  const agente = { id: datos.id || String(Date.now()), nombre: datos.nombre.trim(), rol: datos.rol.trim(), instrucciones: datos.instrucciones.trim() };
-  const indice = estado.agentes.findIndex((a) => a.id === agente.id);
-  if (indice >= 0) estado.agentes[indice] = agente; else estado.agentes.push(agente);
-  guardarEstado(); e.currentTarget.parentElement.classList.add("oculto"); renderAgentes();
-});
-
-$("eventForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const datos = Object.fromEntries(new FormData(e.currentTarget));
-  const evento = { id: datos.id || String(Date.now()), titulo: datos.titulo.trim(), fecha: datos.fecha, hora: datos.hora, tipo: datos.tipo, notas: datos.notas.trim() };
-  const indice = estado.eventos.findIndex((item) => item.id === evento.id);
-  if (indice >= 0) estado.eventos[indice] = evento; else estado.eventos.push(evento);
-  guardarEstado(); e.currentTarget.parentElement.classList.add("oculto"); renderAgenda();
-});
-
-$("panel").addEventListener("click", (e) => {
-  const cancelar = e.target.closest("[data-cancelar]");
-  if (cancelar) $(cancelar.dataset.cancelar).classList.add("oculto");
-  const editarAgente = e.target.closest("[data-editar-agente]");
-  if (editarAgente) mostrarFormulario("agentForm", formAgente(estado.agentes.find((a) => a.id === editarAgente.dataset.editarAgente)));
-  const borrarAgente = e.target.closest("[data-borrar-agente]");
-  if (borrarAgente) { estado.agentes = estado.agentes.filter((a) => a.id !== borrarAgente.dataset.borrarAgente); guardarEstado(); renderAgentes(); }
-  const editarEvento = e.target.closest("[data-editar-evento]");
-  if (editarEvento) mostrarFormulario("eventForm", formEvento(estado.eventos.find((item) => item.id === editarEvento.dataset.editarEvento)));
-  const borrarEvento = e.target.closest("[data-borrar-evento]");
-  if (borrarEvento) { estado.eventos = estado.eventos.filter((item) => item.id !== borrarEvento.dataset.borrarEvento); guardarEstado(); renderAgenda(); }
+  const btnIniciar = e.target.closest("[data-iniciar-proyecto]");
+  if (btnIniciar) {
+    iniciarConversacionProyecto({
+      id: btnIniciar.dataset.iniciarProyecto,
+      titulo: btnIniciar.dataset.titulo,
+      detalle: btnIniciar.dataset.detalle,
+    });
+  }
 });
 
 // ============================================================
@@ -949,6 +786,18 @@ async function cargarChat(id) {
   }
 
   conversacionActual = id;
+  const proyectoId = mapaChatsProyecto()[id];
+  if (proyectoId) {
+    const { data: proyecto } = await sb.from("memorias")
+      .select("id,titulo,detalle")
+      .eq("id", proyectoId)
+      .eq("tipo", "proyecto")
+      .eq("estado", "activo")
+      .maybeSingle();
+    setProyectoActivo(proyecto || null);
+  } else {
+    setProyectoActivo(null);
+  }
   chat.innerHTML = "";
   historial.length = 0;
 
@@ -981,6 +830,7 @@ async function borrarChat(id) {
 
 function nuevoChat() {
   conversacionActual = null;
+  setProyectoActivo(null);
   historial.length = 0;
   mostrarSaludo();
   marcarChatActivo();
@@ -1024,6 +874,7 @@ async function sendMessage(texto) {
         mensaje: texto,
         estado,
         conversacion_id: conversacionActual,
+        proyecto_id: proyectoActivo?.id || null,
         proveedor: proveedorActivo(),
         clave: claveGroq(),
         // Lista de proveedores activos en orden de prioridad: si uno falla, el servidor prueba el siguiente
@@ -1063,6 +914,7 @@ async function sendMessage(texto) {
     }
 
     conversacionActual = json.conversacion_id;
+    if (proyectoActivo) vincularChatProyecto(conversacionActual, proyectoActivo.id);
     await listarChats();
     await refrescarProyectos();
   } catch (err) {
@@ -1166,11 +1018,11 @@ async function mostrarDetalleProyecto(id) {
     return;
   }
 
-  mosaicoActivo = null;
   $("detalleTitulo").textContent = data.titulo;
   $("detalleBody").innerHTML = `
     <p class="nota">${escapeHtml(data.detalle || "Sin descripción")}</p>
     <p class="nota">Creado: ${new Date(data.created_at).toLocaleDateString("es-AR")}</p>
+    <button type="button" class="project-start project-resume" data-iniciar-proyecto="${escapeHtml(data.id)}" data-titulo="${escapeHtml(data.titulo)}" data-detalle="${escapeHtml(data.detalle || "")}">Conversar con este proyecto <span aria-hidden="true">→</span></button>
     <button type="button" id="cerrarProyecto" data-id="${data.id}">Marcar como cerrado</button>
   `;
   $("detalle").classList.remove("oculto");
@@ -1185,6 +1037,7 @@ async function cerrarProyecto(id) {
     return;
   }
 
+  if (proyectoActivo?.id === id) setProyectoActivo(null);
   cerrarDetalle();
   await refrescarProyectos();
 }
@@ -1198,6 +1051,7 @@ async function borrarProyecto(id) {
     return;
   }
 
+  if (proyectoActivo?.id === id) setProyectoActivo(null);
   cerrarDetalle();
   await refrescarProyectos();
 }
@@ -1274,6 +1128,7 @@ sb.auth.onAuthStateChange(async (_event, session) => {
   sesionActual = session;
   const uid = session?.user?.id ?? null;
   if (uid === ultimoUsuarioId) return;
+  setProyectoActivo(null);
   ultimoUsuarioId = uid;
 
   if (!session) {

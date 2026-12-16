@@ -191,7 +191,7 @@
           <button id="cambiarClave" type="button" class="topbar-action">API key / Proveedor</button>
           <button id="btnCambiarPass" type="button" class="topbar-action">Cambiar contraseña</button>
           <button id="cerrarSesion" type="button" class="topbar-action topbar-exit">Salir</button>
-          <button id="panelBtn" type="button" class="icon-btn">Espacios</button>
+          <button id="panelBtn" type="button" class="icon-btn">Proyecto</button>
         </div>
       </div>
 
@@ -208,85 +208,30 @@
           <button id="btnMic" type="button" class="icon-btn-mic" title="Hablar">🎙</button>
           <button id="send" type="submit">Enviar</button>
         </form>
-        <p class="hint">Enter para enviar · Shift + Enter para un salto de línea</p>
+        <p class="hint" id="composerHint">Enter para enviar · Shift + Enter para un salto de línea</p>
       </footer>
     </main>
 
     <div class="resize-handle" data-lado="derecha" role="separator" aria-orientation="vertical" aria-label="Redimensionar panel derecho"></div>
 
     <!-- Panel derecho: espacios de trabajo -->
-    <aside class="panel" id="panel" aria-label="Espacios de trabajo">
+    <aside class="panel" id="panel" aria-label="Módulo de proyectos">
       <div class="panel-cabecera">
-        <span>Espacios</span>
+        <span>Proyecto</span>
         <button type="button" class="cerrar-panel" data-cerrar="panel" aria-label="Cerrar panel">✕</button>
       </div>
 
-      <nav class="panel-nav" aria-label="Áreas de Boss.net">
-        <p class="panel-nav-label">Workspace</p>
-        <button type="button" class="ptab activo" data-area="work" aria-current="page"><span class="nav-icon" aria-hidden="true">▦</span>Work</button>
-        <button type="button" class="ptab" data-area="studio"><span class="nav-icon" aria-hidden="true">◇</span>Studio</button>
-        <p class="panel-nav-label">Organización</p>
-        <button type="button" class="ptab" data-area="agents"><span class="nav-icon" aria-hidden="true">✦</span>Agents</button>
-        <button type="button" class="ptab" data-area="agenda"><span class="nav-icon" aria-hidden="true">□</span>Agenda</button>
-        <p class="panel-nav-label">Sistema</p>
-        <button type="button" class="ptab" data-area="automations"><span class="nav-icon" aria-hidden="true">↻</span>Automations</button>
-        <button type="button" class="ptab" data-area="connections"><span class="nav-icon" aria-hidden="true">⌁</span>Connections</button>
-        <button type="button" class="ptab" data-area="analytics"><span class="nav-icon" aria-hidden="true">▥</span>Analytics</button>
-        <button type="button" class="ptab" data-area="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Settings</button>
-      </nav>
-
       <div class="panel-body">
-        <section id="areaWork" class="panel-area">
-          <div class="area-heading"><p class="eyebrow">Workspace</p><h2>Work</h2><p>Seguimiento de tu trabajo activo.</p></div>
-          <section class="work-tasks" aria-labelledby="workTasksTitle">
-            <div class="work-tasks-head"><h3 id="workTasksTitle">Tareas pendientes</h3><span>Marcá una tarea para completarla</span></div>
-            <ul id="listaTareasWork" class="sb-lista"></ul>
-          </section>
-          <div class="grid-mosaicos">
-            <button type="button" class="mosaico" data-mosaico="tareas">Panel de tareas pendientes</button>
-            <button type="button" class="mosaico" data-mosaico="calendario">Calendario</button>
-            <button type="button" class="mosaico" data-mosaico="incidencias">Resumen de incidencias</button>
-          </div>
-        </section>
-
-        <section id="areaStudio" class="panel-area oculto">
-          <div class="area-heading"><p class="eyebrow">Workspace</p><h2>Studio</h2><p>Herramientas de proyecto y actividad.</p></div>
-          <div class="grid-mosaicos">
-          <button type="button" class="mosaico" data-mosaico="vista">Vista previa del proyecto</button>
-          <button type="button" class="mosaico" data-mosaico="terminal">Terminal</button>
-          </div>
-        </section>
-
-        <section id="areaAgents" class="panel-area oculto" aria-labelledby="agentsTitle">
-          <div class="area-heading area-heading-action"><div><p class="eyebrow">Organización</p><h2 id="agentsTitle">Agents</h2><p>Configurá los asistentes que trabajan con vos.</p></div><button id="btnNuevoAgente" type="button" class="area-action">+ Agente</button></div>
-          <div id="agentForm" class="config-form oculto"></div>
-          <div id="listaAgentes" class="entity-list"></div>
-        </section>
-
-        <section id="areaAgenda" class="panel-area oculto" aria-labelledby="agendaTitle">
-          <div class="area-heading area-heading-action"><div><p class="eyebrow">Organización</p><h2 id="agendaTitle">Agenda</h2><p>Eventos, compromisos y recordatorios.</p></div><button id="btnNuevoEvento" type="button" class="area-action">+ Evento</button></div>
-          <div id="eventForm" class="config-form oculto"></div>
-          <div id="listaAgenda" class="entity-list"></div>
-        </section>
-
-        <section id="areaAutomations" class="panel-area oculto" aria-labelledby="automationsTitle">
-          <div class="area-heading"><p class="eyebrow">Sistema</p><h2 id="automationsTitle">Automations</h2><p>Accesos y ejecución de automatizaciones.</p></div>
-          <div class="section-status"><span class="entity-icon" aria-hidden="true">↻</span><h3>Automations</h3><p>La sección ya está disponible en la navegación. Sus automatizaciones se incorporarán cuando estén definidas.</p></div>
-        </section>
-
-        <section id="areaConnections" class="panel-area oculto" aria-labelledby="connectionsTitle">
-          <div class="area-heading"><p class="eyebrow">Sistema</p><h2 id="connectionsTitle">Connections</h2><p>Conexiones con servicios externos.</p></div>
-          <div class="section-status"><span class="entity-icon" aria-hidden="true">⌁</span><h3>Connections</h3><p>La sección ya está disponible en la navegación. No hay conexiones configurables todavía.</p></div>
-        </section>
-
-        <section id="areaAnalytics" class="panel-area oculto" aria-labelledby="analyticsTitle">
-          <div class="area-heading"><p class="eyebrow">Sistema</p><h2 id="analyticsTitle">Analytics</h2><p>Lectura de actividad y métricas.</p></div>
-          <div class="section-status"><span class="entity-icon" aria-hidden="true">▥</span><h3>Analytics</h3><p>La sección ya está disponible en la navegación. Las métricas se mostrarán cuando estén implementadas.</p></div>
-        </section>
-
-        <section id="areaSettings" class="panel-area oculto" aria-labelledby="settingsTitle">
-          <div class="area-heading"><p class="eyebrow">Sistema</p><h2 id="settingsTitle">Settings</h2><p>Preferencias generales de Boss.net.</p></div>
-          <div class="section-status"><span class="entity-icon" aria-hidden="true">⚙</span><h3>Settings</h3><p>La sección ya está disponible en la navegación. Las preferencias existentes se mantienen en sus accesos actuales.</p></div>
+        <section id="areaProyecto" class="panel-area project-module" aria-labelledby="projectTitle">
+          <div class="area-heading"><p class="eyebrow">Espacio de trabajo</p><h2 id="projectTitle">Un proyecto, un foco</h2><p>Definí qué querés lograr y el chat va a trabajar con ese contexto durante toda la conversación.</p></div>
+          <form id="formProyecto" class="entity-form project-form">
+            <label>Nombre del proyecto<input name="titulo" maxlength="80" required placeholder="Ej. Lanzar mi tienda online"></label>
+            <label>¿Qué querés lograr?<textarea name="objetivo" rows="3" maxlength="800" required placeholder="Describí el resultado que querés conseguir"></textarea></label>
+            <label>Alcance e instrucciones para el agente<textarea name="instrucciones" rows="5" maxlength="1800" placeholder="Qué incluir, qué evitar, tono, herramientas o criterios de éxito"></textarea></label>
+            <button type="submit" class="project-start">Crear proyecto y empezar a conversar <span aria-hidden="true">→</span></button>
+            <p id="projectFormMsg" class="project-form-msg" role="status" aria-live="polite"></p>
+          </form>
+          <div id="projectModeCard" class="project-mode-card oculto" aria-live="polite"></div>
         </section>
 
         <section id="detalle" class="pcard oculto">
